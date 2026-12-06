@@ -48,7 +48,7 @@ function onAction(t) {
 	color: var(--color-white);
 	padding: 10px 16px;
 	border-radius: 8px;
-	font-size: 13px;
+	font-size: var(--fs-sm);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 	animation: toast-in 0.2s ease-out;
 	display: flex;
@@ -67,7 +67,7 @@ function onAction(t) {
 	color: var(--color-white);
 	padding: 4px 10px;
 	border-radius: 6px;
-	font-size: 12px;
+	font-size: var(--fs-xs);
 	font-weight: 600;
 	cursor: pointer;
 	white-space: nowrap;

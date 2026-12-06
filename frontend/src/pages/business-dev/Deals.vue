@@ -11,6 +11,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import AppSearchInput from '@/components/ui/AppSearchInput.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import PlusIcon from '~icons/lucide/plus'
 import SearchIcon from '~icons/lucide/search'
 
@@ -159,7 +160,7 @@ function onDeleted() {
 							<td class="strong">{{ d.deal_title }}</td>
 							<td>{{ displayValue(d.client) }}</td>
 							<td>
-								<span class="stage-badge">{{ displayValue(d.stage) }}</span>
+								<StatusBadge :value="stage" />
 							</td>
 							<td>{{ formatCurrency(d.value) }}</td>
 							<td>{{ displayValue(d.expected_close_date) }}</td>
@@ -235,15 +236,5 @@ function onDeleted() {
 }
 .clickable-row:hover {
 	background: var(--color-gray-50);
-}
-.stage-badge {
-	display: inline-block;
-	background: var(--color-amber-100);
-	color: var(--color-amber-700);
-	padding: 2px var(--space-2);
-	border-radius: var(--radius-full);
-	font-size: var(--fs-xs);
-	font-weight: 600;
-	white-space: nowrap;
 }
 </style>

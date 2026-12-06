@@ -98,8 +98,8 @@ function logout() {
 	display: flex;
 	flex-direction: column;
 	width: 240px;
-	flex-shrink: 0;
-	background: var(--color-white);
+flex-shrink: 0;
+  background: var(--brand-900);
 	border-right: 1px solid var(--color-gray-200);
 	padding: var(--space-6) var(--space-4);
 	position: sticky;
@@ -128,12 +128,20 @@ function logout() {
 	border: none;
 	background: transparent;
 	border-radius: var(--radius-sm);
-	color: var(--color-gray-600);
-	cursor: pointer;
+color: var(--color-gray-300);
+  cursor: pointer;
 }
 .sidebar-close:hover {
-	background: var(--color-gray-100);
-	color: var(--color-gray-900);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border: none;
+	background: var(--color-gray-800);
+	border-radius: var(--radius-sm);
+	color: var(--color-gray-100);
+	cursor: pointer;
 }
 .sidebar-close__icon {
 	width: 18px;
@@ -149,7 +157,7 @@ function logout() {
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-2);
-	color: var(--color-gray-600);
+	color: var(--color-gray-300);
 	font-size: var(--fs-sm);
 	padding: var(--space-2) var(--space-3);
 	border-radius: var(--radius-sm);
@@ -182,12 +190,12 @@ function logout() {
 }
 .who-name {
 	font-size: var(--fs-sm);
-	color: var(--color-gray-900);
+	color: var(--color-gray-300);
 	word-break: break-all;
 }
 .who-role {
 	font-size: var(--fs-xs);
-	color: var(--color-gray-600);
+	color: var(--color-gray-300);
 	margin-top: 2px;
 }
 .logout {
@@ -223,7 +231,7 @@ function logout() {
 		width: 40px;
 		height: 40px;
 		border: 1px solid var(--color-gray-200);
-		background: var(--color-white);
+background: var(--brand-900);
 		border-radius: var(--radius-sm);
 		color: var(--color-gray-700);
 		cursor: pointer;
@@ -256,7 +264,7 @@ function logout() {
 		position: fixed;
 		inset: 0;
 		z-index: 45;
-		background: rgba(21, 58, 99, 0.4);
+		background: rgba(0, 51, 102, 0.4);
 	}
 }
 </style>

@@ -57,8 +57,8 @@ const tone = computed(() => TONES[props.value] || 'neutral')
 	color: var(--color-emerald-800);
 }
 .status-badge--warning {
-	background: var(--color-warning-bg);
-	color: var(--color-warning-text);
+  background: var(--color-amber-800);
+  color: var(--color-amber-600);
 }
 .status-badge--danger {
 	background: var(--color-red-100);
