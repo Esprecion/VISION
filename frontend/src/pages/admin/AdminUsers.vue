@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { createResource, useCall } from 'frappe-ui'
+import { createResource, useCall, Dialog } from 'frappe-ui'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
@@ -20,6 +20,7 @@ const { showToast } = useToast()
 
 const search = ref('')
 const sortBy = ref('account-asc')
+const roleFilter = ref('')
 const users = ref([])
 const roles = ref([])
 const showForm = ref(false)
@@ -27,6 +28,8 @@ const editingUser = ref(null)
 const showDelete = ref(false)
 const deleteTarget = ref(null)
 const deletingAccount = ref('')
+const showDetail = ref(false)
+const detailUser = ref(null)
 
 const sortOptions = [
 	{ label: 'Account A–Z', value: 'account-asc' },
@@ -64,6 +67,7 @@ const filteredUsers = computed(() => {
 	const query = search.value.trim().toLowerCase()
 
 	const list = users.value.filter((user) => {
+		if (roleFilter.value && !roleList(user).includes(roleFilter.value)) return false
 		if (!query) return true
 		const accountName = (user.account_name || '').toLowerCase()
 		const userRoles = roleList(user).map((role) => role.toLowerCase())
@@ -85,7 +89,11 @@ const stats = computed(() => [
 
 const loading = computed(() => usersCall.loading && !users.value.length)
 const loadError = computed(() => usersCall.error)
-const hasFilters = computed(() => Boolean(search.value.trim()))
+const hasFilters = computed(() => Boolean(search.value.trim() || roleFilter.value))
+const roleFilterOptions = computed(() => [
+	{ label: 'All roles', value: '' },
+	...roles.value.map((role) => ({ label: role, value: role })),
+])
 
 const roleColors = {
 	'System Admin': 'danger',
@@ -111,6 +119,12 @@ function deleteReason(user) {
 
 function clearFilters() {
 	search.value = ''
+	roleFilter.value = ''
+}
+
+function openDetail(user) {
+	detailUser.value = user
+	showDetail.value = true
 }
 
 function openCreate() {
@@ -208,6 +222,13 @@ function confirmDelete() {
 				<div class="admin-filter">
 					<AppSelect v-model="sortBy" label="Sort by" :options="sortOptions" />
 				</div>
+				<div class="admin-filter">
+					<AppSelect
+						v-model="roleFilter"
+						label="Filter by role"
+						:options="roleFilterOptions"
+					/>
+				</div>
 			</div>
 		</div>
 
@@ -216,12 +237,16 @@ function confirmDelete() {
 			<ErrorState
 				v-else-if="loadError && !users.length"
 				title="Couldn't load users"
-				:message="loadError?.messages?.[0] || loadError?.message || 'Please try again.'"
+				:message="
+					loadError?.messages?.[0] ||
+					loadError?.message ||
+					'Unable to load users. Please try again.'
+				"
 				:on-retry="() => usersCall.reload()"
 			/>
 			<EmptyState
 				v-else-if="!users.length"
-				title="No users yet"
+				title="No users found."
 				description="Create the first account and assign a role to give access to VISION."
 			>
 				<template #action>
@@ -236,7 +261,7 @@ function confirmDelete() {
 			<EmptyState
 				v-else-if="!filteredUsers.length"
 				:icon="SearchIcon"
-				title="No matching users"
+				title="No users found."
 				description="No accounts match your search or filters. Try a different name, role, or status."
 			>
 				<template #action>
@@ -253,7 +278,12 @@ function confirmDelete() {
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="user in filteredUsers" :key="user.account_name">
+						<tr
+							v-for="user in filteredUsers"
+							:key="user.account_name"
+							class="clickable-row"
+							@click="openDetail(user)"
+						>
 							<td>
 								<div class="account-cell">
 									<span class="account-name">{{ user.account_name }}</span>
@@ -288,7 +318,7 @@ function confirmDelete() {
 									</span>
 								</div>
 							</td>
-							<td>
+							<td @click.stop>
 								<div class="row-actions">
 									<AppButton variant="ghost" size="sm" @click="openEdit(user)">
 										Edit
@@ -311,7 +341,12 @@ function confirmDelete() {
 				</table>
 			</div>
 			<div class="user-cards">
-				<article v-for="user in filteredUsers" :key="user.account_name" class="user-card">
+				<article
+					v-for="user in filteredUsers"
+					:key="user.account_name"
+					class="user-card clickable-row"
+					@click="openDetail(user)"
+				>
 					<div class="user-card__head">
 						<div class="account-cell">
 							<span class="account-name">{{ user.account_name }}</span>
@@ -339,7 +374,7 @@ function confirmDelete() {
 							Extra roles
 						</span>
 					</div>
-					<div class="row-actions">
+					<div class="row-actions" @click.stop>
 						<AppButton variant="ghost" size="sm" @click="openEdit(user)">
 							Edit
 						</AppButton>
@@ -374,6 +409,28 @@ function confirmDelete() {
 			:loading="deleteUser.loading"
 			@confirm="confirmDelete"
 		/>
+
+		<Dialog v-model="showDetail" :options="{ title: 'User Detail', size: 'sm' }">
+			<template #body-content>
+				<div v-if="detailUser" class="detail-grid">
+					<div class="detail-row">
+						<span class="detail-label">Account name</span>
+						<span class="detail-value">{{ detailUser.account_name }}</span>
+					</div>
+					<div class="detail-row">
+						<span class="detail-label">Roles</span>
+						<div class="role-list">
+							<AppBadge
+								v-for="role in roleList(detailUser)"
+								:key="role"
+								:label="role"
+								:color="roleColors[role] || 'neutral'"
+							/>
+						</div>
+					</div>
+				</div>
+			</template>
+		</Dialog>
 	</div>
 </template>
 
@@ -444,6 +501,33 @@ function confirmDelete() {
 }
 .users-table tr:last-child td {
 	border-bottom: none;
+}
+.clickable-row {
+	cursor: pointer;
+}
+.users-table .clickable-row:hover td {
+	background: var(--color-gray-50);
+}
+.detail-grid {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+.detail-row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+.detail-label {
+	font-size: var(--fs-xs);
+	font-weight: 600;
+	color: var(--color-gray-600);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+.detail-value {
+	font-size: var(--fs-sm);
+	color: var(--color-gray-900);
 }
 .account-cell {
 	display: flex;

@@ -1,9 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { ensureAdminAccess, ensureSessionData, session } from '@/data/session'
+import { ensureAdminAccess, ensureSessionData, roleLanding, session } from '@/data/session'
 
 const businessDevTabs = [
   { label: 'Records & Metrics', to: '/business-dev/overview' },
   { label: 'Pipeline', to: '/business-dev/pipeline' },
+  { label: 'Deals', to: '/business-dev/deals' },
+  { label: 'Stages', to: '/business-dev/stages' },
   { label: 'Clients', to: '/business-dev/clients' },
   { label: 'Products', to: '/business-dev/products' },
   { label: 'Contracts', to: '/business-dev/contracts' },
@@ -30,6 +32,12 @@ const routes = [
     redirect: '/dashboard',
   },
   {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/pages/Login.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/dashboard',
     name: 'Dashboard',
     component: () => import('@/pages/Dashboard.vue'),
@@ -50,6 +58,16 @@ const routes = [
         path: 'pipeline',
         name: 'Pipeline',
         component: () => import('@/pages/business-dev/Pipeline.vue'),
+      },
+      {
+        path: 'deals',
+        name: 'Deals',
+        component: () => import('@/pages/business-dev/Deals.vue'),
+      },
+      {
+        path: 'stages',
+        name: 'Stages',
+        component: () => import('@/pages/business-dev/Stages.vue'),
       },
       {
         path: 'clients',
@@ -238,10 +256,16 @@ let router = createRouter({
 export default router
 
 router.beforeEach(async (to) => {
+  if (to.meta.public) {
+    if (session.isLoggedIn) {
+      await ensureSessionData()
+      return roleLanding()
+    }
+    return true
+  }
   await ensureSessionData()
   if (!session.isLoggedIn || session.user === 'Guest') {
-    window.location.href = '/login?redirect-to=/frontend' + to.fullPath
-    return false
+    return { name: 'Login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
   }
   if (to.meta.requiresAdmin && !(await ensureAdminAccess())) {
     return { path: '/dashboard' }

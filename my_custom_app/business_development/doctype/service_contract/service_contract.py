@@ -6,7 +6,8 @@ from frappe.utils import flt, now_datetime
 from my_custom_app.finance.projects import ensure_project
 
 FINALIZED_STATUSES = {"Finalized", "Sent to Finance"}
-FINALIZE_ALLOWED_FROM = {"Draft", "Under Negotiation"}
+FINALIZE_ALLOWED_FROM = {"Draft"}
+DRAFT_LIKE_STATUSES = {"Draft", "Under Negotiation"}
 PERCENT_TOLERANCE = 0.01
 
 
@@ -87,7 +88,7 @@ class ServiceContract(Document):
 			return
 
 		previous = self.get_doc_before_save()
-		use_deal_value = not previous or previous.status in FINALIZE_ALLOWED_FROM
+		use_deal_value = not previous or previous.status in DRAFT_LIKE_STATUSES
 		deal_value = self._deal_value() if use_deal_value else 0
 		sum_amounts = flt(sum(flt(m.amount) for m in self.payment_milestones), 2)
 		self.value = flt(deal_value, 2) if deal_value > 0 else sum_amounts
@@ -198,7 +199,7 @@ def finalize_contract(name):
 	doc = frappe.get_doc("Service Contract", name)
 	doc.check_permission("write")
 	if doc.status not in FINALIZE_ALLOWED_FROM:
-		frappe.throw(_("Only Draft or Under Negotiation contracts can be finalized."))
+		frappe.throw(_("Only Draft contracts can be finalized."))
 
 	errors = doc._completeness_errors()
 	if errors:

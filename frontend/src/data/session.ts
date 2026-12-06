@@ -7,6 +7,27 @@ export const userRoles = ref<string[]>([])
 export const modulePerms = ref<Record<string, { read: boolean; write: boolean }>>({})
 export const canManageUsers = ref(false)
 
+const ROLE_LANDING: [string, string][] = [
+  ['CBO', '/business-dev/overview'],
+  ['COO', '/operations/overview'],
+  ['CTO', '/operations/overview'],
+  ['CFO', '/finance/overview'],
+]
+let postLoginRedirect = ''
+
+export function setPostLoginRedirect(path: string) {
+  postLoginRedirect = path && path.startsWith('/') ? path : ''
+}
+
+export function roleLanding() {
+  if (sessionUser.value && sessionUser.value !== 'Administrator') {
+    for (const [role, path] of ROLE_LANDING) {
+      if (userRoles.value.includes(role)) return path
+    }
+  }
+  return '/dashboard'
+}
+
 const MODULE_BY_DOCTYPE: Record<string, string> = {
   Deal: 'business_dev',
   Client: 'business_dev',
@@ -90,22 +111,26 @@ watch(
 
 export const session = reactive({
   login: useCall({
-    url: '/api/v2/method/login',
-    immediate: false,
-    onSuccess(data: any) {
-      sessionUser.value = getSessionUserFromCookie()
-      session.login.reset()
-      const route = data?.default_route || data?.message?.default_route || '/'
-      ensureSessionData().finally(() => router.replace(route))
-    },
-  }),
-  logout: useCall({
-    url: '/api/v2/method/logout',
+    url: '/api/method/login',
     method: 'POST',
     immediate: false,
     onSuccess() {
       sessionUser.value = getSessionUserFromCookie()
-      window.location.href = '/login?redirect-to=/frontend/dashboard'
+      session.login.reset()
+      ensureSessionData().finally(() => {
+        const target = postLoginRedirect || roleLanding()
+        postLoginRedirect = ''
+        router.replace(target)
+      })
+    },
+  }),
+  logout: useCall({
+    url: '/api/method/logout',
+    method: 'POST',
+    immediate: false,
+    onSuccess() {
+      sessionUser.value = getSessionUserFromCookie()
+      window.location.href = '/frontend/login'
     },
   }),
   user: sessionUser,

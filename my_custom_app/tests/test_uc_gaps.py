@@ -134,6 +134,24 @@ class TestUseCaseGaps(FrappeTestCase):
 	def test_uc09_deal_delete_blocked_with_linked_contracts(self):
 		self._assert_delete_blocked("Deal", self.deal.name, "linked contracts")
 
+	def test_uc09_deal_delete_removes_stage_logs(self):
+		deal = self._insert(
+			frappe.get_doc(
+				{
+					"doctype": "Deal",
+					"deal_title": f"Unlinked Deal {self.suffix}",
+					"client": self.client.name,
+					"stage": self.stage.name,
+				}
+			)
+		)
+		self.assertTrue(frappe.db.exists("Stage Log", {"deal": deal.name}))
+
+		frappe.delete_doc("Deal", deal.name, force=True, ignore_permissions=True)
+
+		self.assertFalse(frappe.db.exists("Deal", deal.name))
+		self.assertFalse(frappe.db.exists("Stage Log", {"deal": deal.name}))
+
 	def test_uc10_stage_delete_blocked_with_linked_deals(self):
 		self._assert_delete_blocked("Pipeline Stage", self.stage.name, "linked deals")
 

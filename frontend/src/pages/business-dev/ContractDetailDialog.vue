@@ -171,15 +171,32 @@
 						</div>
 					</div>
 					<div v-else class="milestone-rows">
+						<div v-if="editAttempted && milestoneMissing" class="warn" role="alert">
+							<AlertCircleIcon class="warn-icon" aria-hidden="true" />
+							Please complete the milestone details.
+						</div>
 						<div
 							v-for="(m, i) in form.payment_milestones"
 							:key="i"
 							class="milestone-row"
 						>
-							<AppTextInput v-model="m.milestone_name" placeholder="Milestone name" />
+							<AppTextInput
+								v-model="m.milestone_name"
+								placeholder="Milestone name"
+								:error="
+									editAttempted && !String(m.milestone_name || '').trim()
+										? 'Required'
+										: ''
+								"
+							/>
 							<AppTextInput
 								v-model="m.payment_condition"
 								placeholder="Payment condition"
+								:error="
+									editAttempted && !String(m.payment_condition || '').trim()
+										? 'Required'
+										: ''
+								"
 							/>
 							<AppTextInput
 								:model-value="m.payment_percent"
@@ -188,6 +205,11 @@
 								min="0"
 								max="100"
 								placeholder="Percent"
+								:error="
+									editAttempted && !(Number(m.payment_percent) > 0)
+										? 'Required'
+										: ''
+								"
 								@update:model-value="onPercentInput(m, $event)"
 							/>
 							<AppTextInput
@@ -385,6 +407,7 @@ const loading = ref(false)
 const doc = ref(null)
 const dealInfo = ref(null)
 const editing = ref(false)
+const editAttempted = ref(false)
 const saving = ref(false)
 const historyRefreshKey = ref(0)
 const showFinalizeConfirm = ref(false)
@@ -424,7 +447,7 @@ function percentDisplay(n) {
 }
 
 const isFinalizedLike = computed(() => ['Finalized', 'Sent to Finance'].includes(doc.value?.status))
-const canFinalize = computed(() => ['Draft', 'Under Negotiation'].includes(doc.value?.status))
+const canFinalize = computed(() => doc.value?.status === 'Draft')
 const canDirectStatusEdit = computed(() => !isFinalizedLike.value)
 
 async function loadInvoices() {
@@ -498,11 +521,13 @@ function startEdit() {
 		amount: Number(m.amount) || 0,
 		is_paid: m.is_paid ? 1 : 0,
 	}))
+	editAttempted.value = false
 	editing.value = true
 }
 
 function cancelEdit() {
 	editing.value = false
+	editAttempted.value = false
 }
 
 function onPercentInput(m, value) {
@@ -553,6 +578,16 @@ const editPercentTotal = computed(() =>
 	round6(form.payment_milestones.reduce((s, m) => s + (Number(m.payment_percent) || 0), 0))
 )
 const editPercentMatches = computed(() => Math.abs(editPercentTotal.value - 100) < 0.01)
+const milestoneMissing = computed(
+	() =>
+		form.payment_milestones.length === 0 ||
+		form.payment_milestones.some(
+			(m) =>
+				!String(m.milestone_name || '').trim() ||
+				!String(m.payment_condition || '').trim() ||
+				!(Number(m.payment_percent) > 0)
+		)
+)
 
 const firstMilestone = computed(
 	() =>
@@ -588,6 +623,8 @@ function buildMilestonePayload() {
 }
 
 async function saveChanges() {
+	editAttempted.value = true
+	if (milestoneMissing.value || !editPercentMatches.value) return
 	saving.value = true
 	try {
 		const payload = buildMilestonePayload()

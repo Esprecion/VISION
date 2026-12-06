@@ -33,10 +33,9 @@
 							:error="fieldError('stage')"
 						/>
 						<AppTextInput
-							label="Committed delivery *"
+							label="Committed delivery"
 							type="date"
 							v-model="form.committed_date"
-							:error="fieldError('committed_date')"
 						/>
 					</div>
 					<div class="two">
@@ -381,7 +380,7 @@ watch(
 
 const valid = computed(() => {
 	if (props.kind === 'Project') {
-		return !!form.project_name.trim() && !!form.client && !!form.stage && !!form.committed_date
+		return !!form.project_name.trim() && !!form.client && !!form.stage
 	}
 	if (props.kind === 'Deployment') {
 		return (
@@ -398,7 +397,7 @@ const valid = computed(() => {
 })
 
 const REQUIRED_BY_KIND = {
-	Project: ['project_name', 'client', 'stage', 'committed_date'],
+	Project: ['project_name', 'client', 'stage'],
 	Deployment: ['application_name', 'hosting_platform', 'url', 'status'],
 	Tool: ['tool_name', 'billing_cycle', 'current_cost'],
 	Engagement: ['client', 'contact_date', 'channel'],

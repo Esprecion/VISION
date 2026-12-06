@@ -10,6 +10,7 @@ class Deal(Document):
 				_("This deal cannot be deleted while it has linked contracts."),
 				frappe.ValidationError,
 			)
+		frappe.db.delete("Stage Log", {"deal": self.name})
 
 	def validate(self):
 		for item in self.items:

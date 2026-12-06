@@ -1,8 +1,12 @@
 <template>
-	<Dialog v-model="show" :options="{ title: 'Add Contract', size: 'lg' }">
+	<Dialog v-model="show" :options="{ title: 'Draft Contract', size: 'lg' }">
 		<template #body-content>
 			<div class="form-grid">
-				<div class="field">
+				<div v-if="showRequiredPrompt" class="required-banner" role="alert">
+					<AlertCircleIcon class="btn-icon" aria-hidden="true" />
+					Please complete all required contract details.
+				</div>
+				<div class="field" :class="{ 'field--invalid': attempted && !form.deal }">
 					<label>Won Deal *</label>
 					<Autocomplete
 						:options="dealOptions"
@@ -10,6 +14,9 @@
 						@update:modelValue="onDealSelect"
 						placeholder="Select a Won deal..."
 					/>
+					<div v-if="attempted && !form.deal" class="field-error-text">
+						Won deal is required.
+					</div>
 					<div v-if="!dealOptions.length" class="hint">
 						No Won deals available — all are either already under contract or none are
 						Won yet.
@@ -31,6 +38,12 @@
 				<AppTextInput
 					v-model="form.contract_title"
 					label="Contract Title"
+					required
+					:error="
+						attempted && !form.contract_title.trim()
+							? 'Contract title is required.'
+							: ''
+					"
 					placeholder="e.g. Clinic Rollout Service Agreement"
 				/>
 
@@ -60,8 +73,20 @@
 				</div>
 
 				<div class="field-row">
-					<AppTextInput label="Start Date" type="date" v-model="form.start_date" />
-					<AppTextInput label="End Date" type="date" v-model="form.end_date" />
+					<AppTextInput
+						label="Start Date"
+						type="date"
+						required
+						v-model="form.start_date"
+						:error="attempted && !form.start_date ? 'Start date is required.' : ''"
+					/>
+					<AppTextInput
+						label="End Date"
+						type="date"
+						required
+						v-model="form.end_date"
+						:error="attempted && !form.end_date ? 'End date is required.' : ''"
+					/>
 				</div>
 
 				<div class="field">
@@ -82,11 +107,21 @@
 								v-model="m.milestone_name"
 								placeholder="e.g. Down Payment"
 								class="ms-name"
+								:error="
+									attempted && !String(m.milestone_name || '').trim()
+										? 'Required'
+										: ''
+								"
 							/>
 							<AppTextInput
 								v-model="m.payment_condition"
 								placeholder="Payment condition *"
 								class="ms-condition"
+								:error="
+									attempted && !String(m.payment_condition || '').trim()
+										? 'Required'
+										: ''
+								"
 							/>
 							<AppTextInput
 								:model-value="m.payment_percent"
@@ -96,6 +131,9 @@
 								max="100"
 								placeholder="Percent"
 								class="ms-percent"
+								:error="
+									attempted && !(Number(m.payment_percent) > 0) ? 'Required' : ''
+								"
 								@update:model-value="onPercentInput(m, $event)"
 							/>
 							<AppTextInput
@@ -172,11 +210,10 @@
 				variant="solid"
 				theme="gray"
 				class="w-full"
-				:disabled="!canSubmit"
 				:loading="createContract.loading"
 				@click="submit"
 			>
-				Save Contract
+				Save Draft
 			</AppButton>
 		</template>
 	</Dialog>
@@ -204,6 +241,7 @@ const show = ref(props.modelValue)
 const showImport = ref(false)
 const importError = ref('')
 const imported = ref(false)
+const attempted = ref(false)
 watch(
 	() => props.modelValue,
 	(v) => (show.value = v)
@@ -215,6 +253,7 @@ watch(show, (v) => {
 		contractsResource.reload()
 		importError.value = ''
 		imported.value = false
+		attempted.value = false
 		if (props.prefillDealName) {
 			form.deal = props.prefillDealName
 			form.client = props.prefillClientName || ''
@@ -446,20 +485,25 @@ function applyTemplate(i) {
 	})
 }
 
-const canSubmit = computed(
+const requiredDetailsMissing = computed(
 	() =>
-		form.deal &&
-		milestones.value.length > 0 &&
-		milestones.value.every(
+		!form.deal ||
+		!form.client ||
+		!form.contract_title.trim() ||
+		!form.start_date ||
+		!form.end_date ||
+		milestones.value.length === 0 ||
+		milestones.value.some(
 			(m) =>
-				m.milestone_name.trim() &&
-				m.payment_condition.trim() &&
-				Number(m.amount) > 0 &&
-				Number(m.payment_percent) > 0
-		) &&
-		percentMatches.value &&
-		!duplicateMilestoneName.value
+				!String(m.milestone_name || '').trim() ||
+				!String(m.payment_condition || '').trim() ||
+				!(Number(m.payment_percent) > 0)
+		)
 )
+const canSubmit = computed(
+	() => !requiredDetailsMissing.value && percentMatches.value && !duplicateMilestoneName.value
+)
+const showRequiredPrompt = computed(() => attempted.value && requiredDetailsMissing.value)
 
 const createContract = createResource({
 	url: 'frappe.client.insert',
@@ -467,6 +511,8 @@ const createContract = createResource({
 })
 
 function submit() {
+	attempted.value = true
+	if (!canSubmit.value) return
 	createContract.submit(
 		{
 			doc: {
@@ -490,6 +536,7 @@ function submit() {
 			onSuccess: (doc) => {
 				emit('created', doc)
 				show.value = false
+				attempted.value = false
 				form.deal = ''
 				form.client = ''
 				form.contract_title = ''
@@ -513,6 +560,25 @@ function peso(n) {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-4);
+}
+.required-banner {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--color-red-200);
+	border-radius: var(--radius-sm);
+	background: var(--color-red-50);
+	color: var(--color-red-700);
+	font-size: var(--fs-sm);
+	font-weight: 500;
+}
+.field--invalid :deep(input) {
+	border-color: var(--color-red-400);
+}
+.field-error-text {
+	font-size: var(--fs-xs);
+	color: var(--color-red-600);
 }
 .field {
 	display: flex;

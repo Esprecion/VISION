@@ -26,8 +26,17 @@
 						<AppButton v-if="!editing" variant="outline" size="sm" @click="startEdit"
 							>Edit</AppButton
 						>
+						<AppButton
+							v-if="!editing && canDelete"
+							variant="outline"
+							size="sm"
+							theme="red"
+							@click="askDelete"
+							>Delete</AppButton
+						>
 					</div>
 				</div>
+				<div v-if="deleteError" class="dd-error" role="alert">{{ deleteError }}</div>
 
 				<!-- VIEW MODE -->
 				<div v-if="!editing" class="dd-view">
@@ -222,6 +231,16 @@
 		:prefill-client-name="doc?.client || form.client"
 		@created="onContractCreated"
 	/>
+	<AppConfirmDialog
+		v-model="showDeleteConfirm"
+		title="Delete Deal"
+		:message="pendingDelete ? 'Delete deal ' + pendingDelete + '? This cannot be undone.' : ''"
+		confirm-label="Delete"
+		destructive
+		:loading="deleting"
+		@confirm="doDelete"
+		@cancel="pendingDelete = null"
+	/>
 </template>
 
 <script setup>
@@ -244,7 +263,7 @@ const props = defineProps({
 	modelValue: { type: Boolean, default: false },
 	dealName: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue', 'updated'])
+const emit = defineEmits(['update:modelValue', 'updated', 'deleted'])
 
 const show = computed({
 	get: () => props.modelValue,
@@ -273,6 +292,8 @@ const { showToast } = useToast()
 const showDeleteConfirm = ref(false)
 const pendingDelete = ref(null)
 const deleting = ref(false)
+const deleteError = ref('')
+const canDelete = computed(() => session.canWrite('Deal'))
 
 const dialogTitle = computed(() => doc.value?.deal_title || 'Deal')
 const canDraftContract = computed(
@@ -302,8 +323,32 @@ function formatCurrency(n) {
 }
 
 function askDelete() {
+	deleteError.value = ''
 	pendingDelete.value = props.dealName
 	showDeleteConfirm.value = true
+}
+
+async function doDelete() {
+	if (!pendingDelete.value) return
+	deleting.value = true
+	deleteError.value = ''
+	try {
+		await call('frappe.client.delete', {
+			doctype: 'Deal',
+			name: pendingDelete.value,
+		})
+		showDeleteConfirm.value = false
+		pendingDelete.value = null
+		show.value = false
+		emit('deleted')
+	} catch (e) {
+		deleteError.value = String(
+			e?.messages?.[0] || e?.message || 'Could not delete deal.'
+		).replace(/<[^>]+>/g, '')
+		showDeleteConfirm.value = false
+	} finally {
+		deleting.value = false
+	}
 }
 function clampPrice(item) {
 	const s = String(item.price)
@@ -535,6 +580,14 @@ watch(show, async (v) => {
 	width: 14px;
 	height: 14px;
 	vertical-align: -2px;
+}
+.dd-error {
+	background: var(--color-red-50);
+	border: 1px solid var(--color-red-200);
+	color: var(--color-red-700);
+	border-radius: var(--radius-md);
+	padding: var(--space-2) var(--space-3);
+	font-size: var(--fs-sm);
 }
 .dd-header {
 	display: flex;

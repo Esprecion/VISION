@@ -7,6 +7,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import DashboardRecordDetailDialog from '@/components/ui/DashboardRecordDetailDialog.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSearchInput from '@/components/ui/AppSearchInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -132,6 +133,14 @@ function openEdit(r) {
 	editName.value = r.name
 	wasEdit.value = true
 	showForm.value = true
+}
+
+const showDetail = ref(false)
+const detailRecord = ref(null)
+
+function openDetail(r) {
+	detailRecord.value = { doctype: props.doctype, name: r.name }
+	showDetail.value = true
 }
 function onSaved() {
 	list.reload()
@@ -285,12 +294,17 @@ async function doDelete() {
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="r in rows" :key="r.name">
+						<tr
+							v-for="r in rows"
+							:key="r.name"
+							class="clickable-row"
+							@click="openDetail(r)"
+						>
 							<td v-for="c in columns" :key="c.key">
 								<StatusBadge v-if="c.key === 'status'" :value="r[c.key]" />
 								<template v-else>{{ show(r, c) }}</template>
 							</td>
-							<td v-if="hasActions" class="actions">
+							<td v-if="hasActions" class="actions" @click.stop>
 								<AppButton
 									v-if="canEdit"
 									variant="outline"
@@ -334,6 +348,7 @@ async function doDelete() {
 			@confirm="doDelete"
 			@cancel="pendingDelete = null"
 		/>
+		<DashboardRecordDetailDialog v-model="showDetail" :record="detailRecord" />
 	</div>
 </template>
 
@@ -382,6 +397,12 @@ td {
 }
 tbody tr:last-child td {
 	border-bottom: none;
+}
+.clickable-row {
+	cursor: pointer;
+}
+.clickable-row:hover td {
+	background: var(--color-gray-50);
 }
 .err {
 	display: flex;

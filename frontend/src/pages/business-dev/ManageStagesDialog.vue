@@ -8,13 +8,27 @@
 						:style="{ background: stage.color || 'var(--color-gray-400)' }"
 					></span>
 
-					<AppTextInput
-						v-if="editingName === stage.name"
-						v-model="editValue"
-						class="rename-input-wrap"
-						@keyup.enter="confirmRename(stage)"
-					/>
-					<span v-else class="stage-label">{{ stage.stage_name }}</span>
+					<div v-if="editingName === stage.name" class="edit-fields">
+						<AppTextInput
+							v-model="editValue"
+							class="rename-input-wrap"
+							placeholder="Stage name"
+							:error="editNameError"
+							@keyup.enter="confirmRename(stage)"
+						/>
+						<AppTextInput
+							v-model.number="editSeq"
+							type="number"
+							min="0"
+							class="seq-input"
+							placeholder="Position"
+							aria-label="Stage position"
+						/>
+					</div>
+					<span v-else class="stage-label">
+						{{ stage.stage_name }}
+						<span class="seq-badge">#{{ stage.sequence }}</span>
+					</span>
 
 					<span v-if="stage.is_locked" class="locked-badge">locked</span>
 
@@ -65,6 +79,7 @@
 					v-model="newStageName"
 					placeholder="New stage name"
 					class="add-input"
+					:error="newStageError"
 				/>
 				<div class="color-swatches">
 					<button
@@ -80,7 +95,7 @@
 				<AppButton
 					variant="outline"
 					size="md"
-					:disabled="!newStageName.trim() || adding"
+					:disabled="adding"
 					:loading="adding"
 					@click="addStage"
 				>
@@ -150,37 +165,62 @@ const sortedStages = computed(() =>
 
 const errorMsg = ref('')
 
-// --- Rename ---
+// --- Rename / Reposition ---
 const editingName = ref(null)
 const editValue = ref('')
+const editSeq = ref(0)
 const renaming = ref(false)
+const editAttempted = ref(false)
+const editNameError = computed(() =>
+	editAttempted.value && !editValue.value.trim() ? 'Stage name is required.' : ''
+)
 
 function startRename(stage) {
 	editingName.value = stage.name
 	editValue.value = stage.stage_name
+	editSeq.value = stage.sequence ?? 0
+	editAttempted.value = false
 	errorMsg.value = ''
 }
 
 async function confirmRename(stage) {
+	editAttempted.value = true
 	const newName = editValue.value.trim()
-	if (!newName || newName === stage.stage_name) {
+	const newSeq = Number(editSeq.value)
+	if (!newName) {
+		errorMsg.value = 'Please complete all required stage details.'
+		return
+	}
+	const nameChanged = newName !== stage.stage_name
+	const seqChanged = newSeq !== Number(stage.sequence ?? 0)
+	if (!nameChanged && !seqChanged) {
 		editingName.value = null
 		return
 	}
 	renaming.value = true
 	errorMsg.value = ''
 	try {
-		await call('frappe.client.rename_doc', {
-			doctype: 'Pipeline Stage',
-			old_name: stage.name,
-			new_name: newName,
-		})
-		await call('frappe.client.set_value', {
-			doctype: 'Pipeline Stage',
-			name: newName,
-			fieldname: 'stage_name',
-			value: newName,
-		})
+		if (nameChanged) {
+			await call('frappe.client.rename_doc', {
+				doctype: 'Pipeline Stage',
+				old_name: stage.name,
+				new_name: newName,
+			})
+			await call('frappe.client.set_value', {
+				doctype: 'Pipeline Stage',
+				name: newName,
+				fieldname: 'stage_name',
+				value: newName,
+			})
+		}
+		if (seqChanged) {
+			await call('frappe.client.set_value', {
+				doctype: 'Pipeline Stage',
+				name: nameChanged ? newName : stage.name,
+				fieldname: 'sequence',
+				value: newSeq,
+			})
+		}
 		editingName.value = null
 		await stagesResource.reload()
 		emit('updated')
@@ -251,10 +291,18 @@ const colorPresets = [
 const newStageName = ref('')
 const newStageColor = ref(colorPresets[0])
 const adding = ref(false)
+const addAttempted = ref(false)
+const newStageError = computed(() =>
+	addAttempted.value && !newStageName.value.trim() ? 'Stage name is required.' : ''
+)
 
 async function addStage() {
+	addAttempted.value = true
 	const name = newStageName.value.trim()
-	if (!name) return
+	if (!name) {
+		errorMsg.value = 'Please complete all required stage details.'
+		return
+	}
 	adding.value = true
 	errorMsg.value = ''
 	try {
@@ -273,6 +321,7 @@ async function addStage() {
 		})
 		newStageName.value = ''
 		newStageColor.value = colorPresets[0]
+		addAttempted.value = false
 		await stagesResource.reload()
 		emit('updated')
 		showToast('Stage Saved')
@@ -312,6 +361,22 @@ async function addStage() {
 }
 .rename-input-wrap {
 	flex: 1;
+}
+.edit-fields {
+	display: flex;
+	flex: 1;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
+.seq-input {
+	width: 96px;
+	flex-shrink: 0;
+}
+.seq-badge {
+	margin-left: var(--space-2);
+	font-size: var(--fs-xs);
+	color: var(--color-gray-500);
+	font-variant-numeric: tabular-nums;
 }
 .locked-badge {
 	font-size: var(--fs-xs);

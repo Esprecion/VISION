@@ -68,8 +68,7 @@
   {
    "fieldname": "committed_date",
    "fieldtype": "Date",
-   "label": "Committed Delivery Date",
-   "reqd": 1
+   "label": "Committed Delivery Date"
   },
   {
    "fieldname": "actual_delivery_date",

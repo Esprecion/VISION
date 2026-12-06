@@ -47,9 +47,9 @@ function dealTitle(dealName) {
 	return d ? d.deal_title : dealName
 }
 
-function onContractCreated(doc) {
+function onContractCreated() {
 	contractsResource.reload()
-	showToast(`Contract for "${dealTitle(doc.deal)}" added`)
+	showToast('Draft Contract Saved')
 }
 
 const statusOptions = ['Draft', 'Under Negotiation', 'Sent to Finance']

@@ -6,7 +6,10 @@
 					v-model="form.account_name"
 					label="Account Name"
 					required
-					:error="fieldErrors.account_name"
+					:error="
+						fieldErrors.account_name ||
+						(attempted && !form.account_name.trim() ? 'Account name is required.' : '')
+					"
 					placeholder="e.g. juan.delacruz"
 				/>
 				<AppSelect
@@ -15,7 +18,7 @@
 					required
 					:disabled="isRoleLocked"
 					:options="roleOptions"
-					:error="fieldErrors.role"
+					:error="fieldErrors.role || (attempted && !form.role ? 'Select a role.' : '')"
 					placeholder="Choose a role"
 				/>
 				<AppTextInput
@@ -24,7 +27,10 @@
 					:type="showPassword ? 'text' : 'password'"
 					:label="isEdit ? 'New Password' : 'Password'"
 					:required="!isEdit"
-					:error="fieldErrors.password"
+					:error="
+						fieldErrors.password ||
+						(attempted && !form.password ? 'Password is required.' : '')
+					"
 					:placeholder="
 						isEdit
 							? 'Leave blank to keep the current password'
@@ -53,6 +59,10 @@
 				<p v-if="isRoleLocked" class="hint hint--lock">
 					{{ roleLockMessage }}
 				</p>
+				<p v-if="showRequired" class="error-msg" role="alert">
+					<AlertCircleIcon class="error-icon" aria-hidden="true" />
+					Please complete all required user details.
+				</p>
 				<p v-if="errorMessage" class="error-msg" role="alert">
 					<AlertCircleIcon class="error-icon" aria-hidden="true" />
 					{{ errorMessage }}
@@ -63,7 +73,7 @@
 			<AppButton
 				variant="solid"
 				theme="gray"
-				:disabled="!isValid || saving"
+				:disabled="saving"
 				:loading="saving"
 				@click="submit"
 			>
@@ -104,6 +114,7 @@ const show = ref(props.modelValue)
 const errorMessage = ref('')
 const showPassword = ref(false)
 const originalAccountName = ref('')
+const attempted = ref(false)
 
 const form = reactive({
 	account_name: '',
@@ -136,6 +147,7 @@ const isValid = computed(() => {
 	if (!form.account_name.trim() || !form.role) return false
 	return isEdit.value || Boolean(form.password)
 })
+const showRequired = computed(() => attempted.value && !isValid.value)
 
 watch(
 	() => props.modelValue,
@@ -206,12 +218,14 @@ function resetForm() {
 	form.password = ''
 	errorMessage.value = ''
 	showPassword.value = false
+	attempted.value = false
 	clearFieldErrors()
 	createUser.reset()
 	editUser.reset()
 }
 
 function submit() {
+	attempted.value = true
 	if (!isValid.value || saving.value) return
 	errorMessage.value = ''
 	clearFieldErrors()

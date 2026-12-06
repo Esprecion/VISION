@@ -195,13 +195,14 @@
 			v-model="showDealDetail"
 			:deal-name="selectedDealName"
 			@updated="onDealUpdated"
+			@deleted="onDealDeleted"
 		/>
 		<ManageStagesDialog v-model="showManageStages" @updated="onStagesUpdated" />
 		<ContractFormDialog
 			v-model="showContractSuggestDialog"
 			:prefill-deal-name="suggestDealName"
 			:prefill-client-name="suggestClientName"
-			@created="showToast('Contract created')"
+			@created="showToast('Draft Contract Saved')"
 		/>
 	</div>
 </template>
@@ -293,6 +294,12 @@ function onDealCreated(doc) {
 function onDealUpdated() {
 	dealsResource.reload()
 	stageLogsResource.reload()
+}
+
+function onDealDeleted() {
+	dealsResource.reload()
+	stageLogsResource.reload()
+	showToast('Deal Deleted')
 }
 
 function onStagesUpdated() {

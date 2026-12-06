@@ -11,6 +11,7 @@ import AppSearchInput from '@/components/ui/AppSearchInput.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import DashboardRecordDetailDialog from '@/components/ui/DashboardRecordDetailDialog.vue'
 import PlusIcon from '~icons/lucide/plus'
 import SearchIcon from '~icons/lucide/search'
 
@@ -62,6 +63,14 @@ function openCreate() {
 function openEdit(client) {
 	editName.value = client.name
 	showClientDialog.value = true
+}
+
+const showDetail = ref(false)
+const detailRecord = ref(null)
+
+function openDetail(client) {
+	detailRecord.value = { doctype: 'Client', name: client.name }
+	showDetail.value = true
 }
 
 const showConfirm = ref(false)
@@ -202,7 +211,12 @@ function clearSearch() {
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="c in filteredClients" :key="c.name">
+						<tr
+							v-for="c in filteredClients"
+							:key="c.name"
+							class="clickable-row"
+							@click="openDetail(c)"
+						>
 							<td class="strong">{{ c.client_name }}</td>
 							<td>{{ displayValue(clientAddress(c)) }}</td>
 							<td>{{ displayValue(c.contact_person) }}</td>
@@ -210,7 +224,7 @@ function clearSearch() {
 							<td>{{ displayValue(c.contact_phone) }}</td>
 							<td>{{ displayValue(c.territory) }}</td>
 							<td>{{ formatDateTime(c.creation) }}</td>
-							<td v-if="canWrite" class="actions">
+							<td v-if="canWrite" class="actions" @click.stop>
 								<button class="btn-secondary" @click="openEdit(c)">Edit</button>
 								<button class="btn-secondary btn-danger" @click="askDelete(c)">
 									Delete
@@ -233,7 +247,9 @@ function clearSearch() {
 			title="Delete Client"
 			:message="
 				pendingDelete
-					? 'Delete client ' + (pendingDelete.client_name || pendingDelete.name) + '? This cannot be undone.'
+					? 'Delete client ' +
+					  (pendingDelete.client_name || pendingDelete.name) +
+					  '? This cannot be undone.'
 					: ''
 			"
 			confirm-label="Delete"
@@ -242,6 +258,7 @@ function clearSearch() {
 			@confirm="doDelete"
 			@cancel="pendingDelete = null"
 		/>
+		<DashboardRecordDetailDialog v-model="showDetail" :record="detailRecord" />
 	</div>
 </template>
 
@@ -332,6 +349,12 @@ function clearSearch() {
 }
 .strong {
 	font-weight: 600;
+}
+.clickable-row {
+	cursor: pointer;
+}
+.clickable-row:hover {
+	background: var(--color-gray-50);
 }
 .actions {
 	white-space: nowrap;
